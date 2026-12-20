@@ -86,7 +86,7 @@ To make the extension available in Zed's official extension registry:
    ```toml
    [lin]
    submodule = "extensions/lin"
-   version = "0.1.0"
+   version = "0.0.0"
    ```
 
 5. Open a Pull Request against `zed-industries/extensions` following their contribution checklist.
