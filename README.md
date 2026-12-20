@@ -5,13 +5,20 @@ Official community [Zed](https://zed.dev) editor extension for the [Lin programm
 ## Features
 
 - Tree-sitter syntax highlighting powered by [`lin-community/tree-sitter-lin`](https://github.com/lin-community/tree-sitter-lin)
-- Bracket matching, auto-indentation, comment toggling (`//`, `///`, `/* */`), and document outline
+- Bracket matching, auto-indentation, comment toggling (`//`, `///`, `/* */`), document outline, and syntax-highlighted completion/symbol labels
 - Hard-tab formatting defaults (`tab_size = 4`, `hard_tabs = true`) matching `lin fmt`
-- Language Server Protocol integration via `lin lsp` (diagnostics, hover, completion, go-to-definition, references, rename, document symbols, formatting)
+- Language Server Protocol integration via `lin lsp` with `lin.toml` workspace detection and configurable binary path, arguments, environment, `initialization_options`, and workspace `settings`
+
+## Module Layout
+
+- `src/config.rs` — `lin.toml` manifest parsing and Zed `LspSettings` resolution
+- `src/lsp.rs` — `lin lsp` command resolution, initialization options, and workspace configuration
+- `src/highlights.rs` — syntax-highlighted completion and symbol labels matching `languages/lin/highlights.scm`
+- `src/lib.rs` — `zed::Extension` wiring and registration
 
 ## Prerequisites
 
-Install the `lin` toolchain and ensure `lin` is on your `PATH`, or specify its path in Zed's `settings.json`:
+Install the `lin` toolchain and ensure `lin` is on your `PATH`, or specify its path and options in Zed's `settings.json`:
 
 ```json
 {
@@ -19,11 +26,25 @@ Install the `lin` toolchain and ensure `lin` is on your `PATH`, or specify its p
     "lin-lsp": {
       "binary": {
         "path": "/path/to/lin",
-        "arguments": ["lsp"]
-      }
+        "arguments": ["lsp"],
+        "env": {
+          "LIN_HOME": "/path/to/lin-home"
+        }
+      },
+      "initialization_options": {},
+      "settings": {}
     }
   }
 }
+```
+
+## Development & Verification
+
+```bash
+cargo fmt --check
+cargo test
+cargo clippy --all-targets -- -D warnings
+cargo build --target wasm32-wasip1 --release
 ```
 
 ## Install as a Dev Extension in Zed

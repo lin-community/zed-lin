@@ -5,16 +5,104 @@ on:
     branches: [main]
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
   check:
-    runs-on: ubuntu-latest
+    name: Check (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+
     steps:
       - uses: actions/checkout@v4
 
       - name: Install Rust toolchain with wasm32-wasip1 target
         uses: dtolnay/rust-toolchain@stable
         with:
+          components: rustfmt, clippy
           targets: wasm32-wasip1
+
+      - name: Format check
+        run: cargo fmt --check
+
+      - name: Run unit tests
+        run: cargo test
+
+      - name: Clippy check
+        run: cargo clippy --all-targets -- -D warnings
 
       - name: Build Zed extension (wasm32-wasip1)
         run: cargo build --target wasm32-wasip1 --release
+
+      - name: Validate TOML and Tree-sitter query files
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import sys, tomllib
+
+          toml_files = ["Cargo.toml", "extension.toml", "languages/lin/config.toml"]
+          scm_files = [
+              "languages/lin/brackets.scm",
+              "languages/lin/highlights.scm",
+              "languages/lin/indents.scm",
+              "languages/lin/outline.scm",
+          ]
+
+          for path in toml_files + scm_files:
+              raw = open(path, "rb").read()
+              if raw.startswith(b"\xef\xbb\xbf"):
+                  sys.exit(f"BOM found in {path}")
+              if b"\r\n" in raw:
+                  sys.exit(f"CRLF found in {path}")
+              raw.decode("utf-8")
+
+          for path in toml_files:
+              with open(path, "rb") as f:
+                  tomllib.load(f)
+              print(f"[toml OK] {path}")
+
+          for path in scm_files:
+              text = open(path, "r", encoding="utf-8").read()
+              stack = []
+              in_str = False
+              escape = False
+              in_comment = False
+              line = 1
+              for ch in text:
+                  if ch == "\n":
+                      line += 1
+                      in_comment = False
+                      continue
+                  if in_comment:
+                      continue
+                  if in_str:
+                      if escape:
+                          escape = False
+                      elif ch == "\\":
+                          escape = True
+                      elif ch == '"':
+                          in_str = False
+                      continue
+                  if ch == ";":
+                      in_comment = True
+                  elif ch == '"':
+                      in_str = True
+                  elif ch in "([":
+                      stack.append((ch, line))
+                  elif ch in ")]":
+                      if not stack:
+                          sys.exit(f"{path}:{line}: unmatched '{ch}'")
+                      open_ch, open_line = stack.pop()
+                      if (open_ch == "(" and ch != ")") or (open_ch == "[" and ch != "]"):
+                          sys.exit(f"{path}:{line}: mismatched '{open_ch}' (line {open_line}) and '{ch}'")
+              if in_str:
+                  sys.exit(f"{path}: unterminated string literal")
+              if stack:
+                  open_ch, open_line = stack[-1]
+                  sys.exit(f"{path}:{open_line}: unclosed '{open_ch}'")
+              print(f"[scm OK] {path}")
+          PY

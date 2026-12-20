@@ -1,52 +1,14 @@
-use zed_extension_api::{self as zed, settings::LspSettings, LanguageServerId, Result, Worktree};
+mod config;
+mod highlights;
+mod lsp;
+
+use zed_extension_api::{
+    self as zed,
+    lsp::{Completion, Symbol},
+    CodeLabel, LanguageServerId, Result, Worktree,
+};
 
 struct LinExtension;
-
-impl LinExtension {
-    fn resolve_command(
-        &self,
-        language_server_id: &LanguageServerId,
-        worktree: &Worktree,
-    ) -> Result<zed::Command> {
-        let lsp_settings = LspSettings::for_worktree(language_server_id.as_ref(), worktree).ok();
-        let binary_settings = lsp_settings.as_ref().and_then(|s| s.binary.as_ref());
-
-        let args = binary_settings
-            .and_then(|b| b.arguments.clone())
-            .unwrap_or_else(|| vec!["lsp".to_string()]);
-
-        let mut env = worktree.shell_env();
-        if let Some(custom_env) = binary_settings.and_then(|b| b.env.as_ref()) {
-            for (key, value) in custom_env {
-                env.retain(|(k, _)| k != key);
-                env.push((key.clone(), value.clone()));
-            }
-        }
-
-        if let Some(path) = binary_settings.and_then(|b| b.path.clone()) {
-            if !path.is_empty() {
-                return Ok(zed::Command {
-                    command: path,
-                    args,
-                    env,
-                });
-            }
-        }
-
-        if let Some(path) = worktree.which("lin") {
-            return Ok(zed::Command {
-                command: path,
-                args,
-                env,
-            });
-        }
-
-        Err(
-            "Unable to find `lin` binary on PATH. Install the Lin toolchain or configure `lsp.lin-lsp.binary.path` in Zed settings.json."
-                .to_string(),
-        )
-    }
-}
 
 impl zed::Extension for LinExtension {
     fn new() -> Self {
@@ -58,7 +20,39 @@ impl zed::Extension for LinExtension {
         language_server_id: &LanguageServerId,
         worktree: &Worktree,
     ) -> Result<zed::Command> {
-        self.resolve_command(language_server_id, worktree)
+        lsp::resolve_command(language_server_id, worktree)
+    }
+
+    fn language_server_initialization_options(
+        &mut self,
+        language_server_id: &LanguageServerId,
+        worktree: &Worktree,
+    ) -> Result<Option<zed::serde_json::Value>> {
+        lsp::initialization_options(language_server_id, worktree)
+    }
+
+    fn language_server_workspace_configuration(
+        &mut self,
+        language_server_id: &LanguageServerId,
+        worktree: &Worktree,
+    ) -> Result<Option<zed::serde_json::Value>> {
+        lsp::workspace_configuration(language_server_id, worktree)
+    }
+
+    fn label_for_completion(
+        &self,
+        _language_server_id: &LanguageServerId,
+        completion: Completion,
+    ) -> Option<CodeLabel> {
+        highlights::label_for_completion(completion)
+    }
+
+    fn label_for_symbol(
+        &self,
+        _language_server_id: &LanguageServerId,
+        symbol: Symbol,
+    ) -> Option<CodeLabel> {
+        highlights::label_for_symbol(symbol)
     }
 }
 
