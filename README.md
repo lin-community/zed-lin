@@ -1,0 +1,75 @@
+# zed-lin
+
+Official community [Zed](https://zed.dev) editor extension for the [Lin programming language](https://github.com/linlang-dev/lin).
+
+## Features
+
+- Tree-sitter syntax highlighting powered by [`lin-community/tree-sitter-lin`](https://github.com/lin-community/tree-sitter-lin)
+- Bracket matching, auto-indentation, comment toggling (`//`, `///`, `/* */`), and document outline
+- Hard-tab formatting defaults (`tab_size = 4`, `hard_tabs = true`) matching `lin fmt`
+- Language Server Protocol integration via `lin lsp` (diagnostics, hover, completion, go-to-definition, references, rename, document symbols, formatting)
+
+## Prerequisites
+
+Install the `lin` toolchain and ensure `lin` is on your `PATH`, or specify its path in Zed's `settings.json`:
+
+```json
+{
+  "lsp": {
+    "lin-lsp": {
+      "binary": {
+        "path": "/path/to/lin",
+        "arguments": ["lsp"]
+      }
+    }
+  }
+}
+```
+
+## Install as a Dev Extension in Zed
+
+1. Clone this repository locally:
+
+   ```bash
+   git clone https://github.com/lin-community/zed-lin.git
+   ```
+
+2. Ensure Rust with the `wasm32-wasip1` target is installed (Zed compiles Dev Extensions to WebAssembly on load):
+
+   ```bash
+   rustup target add wasm32-wasip1
+   ```
+
+3. Open Zed, open the Command Palette (`Cmd+Shift+P` / `Ctrl+Shift+P`), and run:
+
+   ```text
+   zed: install dev extension
+   ```
+
+4. Select the cloned `zed-lin` directory. Open any `.lin` file to activate syntax highlighting and `lin lsp`.
+
+## Publishing to `zed-industries/extensions`
+
+To make the extension available in Zed's official extension registry:
+
+1. Push `zed-lin` to `https://github.com/lin-community/zed-lin` (ensure `extension.toml` version and `Cargo.toml` version match).
+2. Fork [`zed-industries/extensions`](https://github.com/zed-industries/extensions).
+3. Add this repository as a Git submodule at `extensions/lin`:
+
+   ```bash
+   git submodule add https://github.com/lin-community/zed-lin.git extensions/lin
+   ```
+
+4. Register the extension in `extensions.toml` (sorted alphabetically):
+
+   ```toml
+   [lin]
+   submodule = "extensions/lin"
+   version = "0.1.0"
+   ```
+
+5. Open a Pull Request against `zed-industries/extensions` following their contribution checklist.
+
+## License
+
+Apache-2.0. See [LICENSE](LICENSE).

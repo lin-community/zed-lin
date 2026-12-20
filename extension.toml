@@ -1,0 +1,15 @@
+id = "lin"
+name = "Lin"
+version = "0.1.0"
+schema_version = 1
+authors = ["Lin Community <https://github.com/lin-community>"]
+description = "Lin programming language support for Zed (Tree-sitter grammar and lin lsp)"
+repository = "https://github.com/lin-community/zed-lin"
+
+[grammars.lin]
+repository = "https://github.com/lin-community/tree-sitter-lin"
+rev = "8b225e9ddbe469c10926202798daa2aadd5b8a2a"
+
+[language_servers.lin-lsp]
+name = "Lin LSP"
+languages = ["Lin"]
