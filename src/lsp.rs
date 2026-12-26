@@ -10,32 +10,44 @@ pub fn resolve_command(
     let cfg = config::resolve_lsp_config(language_server_id, worktree);
 
     if let Some(path) = cfg.binary_path {
+        let env = config::ensure_lin_home_env(cfg.env, Some(&path));
         return Ok(zed::Command {
             command: path,
             args: cfg.arguments,
-            env: cfg.env,
+            env,
         });
     }
 
     if let Some(path) = worktree.which("lin") {
+        let env = config::ensure_lin_home_env(cfg.env, Some(&path));
         return Ok(zed::Command {
             command: path,
             args: cfg.arguments,
-            env: cfg.env,
+            env,
         });
     }
 
-    let workspace_hint = match cfg.manifest {
-        Some(ref m) => match m.package_name {
-            Some(ref name) => format!(" (detected `lin.toml` for package `{name}`)"),
-            None if m.is_workspace => " (detected `lin.toml` workspace)".to_string(),
-            None => " (detected `lin.toml`)".to_string(),
-        },
-        None => String::new(),
+    let candidates = config::lin_binary_candidates(&worktree.root_path(), &cfg.env);
+    for candidate in &candidates {
+        if let Some(path) = worktree.which(candidate) {
+            let env = config::ensure_lin_home_env(cfg.env, Some(&path));
+            return Ok(zed::Command {
+                command: path,
+                args: cfg.arguments,
+                env,
+            });
+        }
+    }
+
+    let workspace_hint = config::format_manifest_hint(cfg.manifest.as_ref());
+    let searched_hint = if candidates.is_empty() {
+        "PATH".to_string()
+    } else {
+        format!("PATH or {}", candidates.join(", "))
     };
 
     Err(format!(
-        "Unable to find `lin` binary on PATH{workspace_hint}. Install the Lin toolchain or configure `lsp.lin-lsp.binary.path` in Zed settings.json."
+        "Unable to find `lin` binary on {searched_hint}{workspace_hint}. Install the Lin toolchain or configure `lsp.lin-lsp.binary.path` in Zed settings.json."
     ))
 }
 

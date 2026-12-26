@@ -1,7 +1,7 @@
 ; Comments
 (line_comment) @comment
 ((line_comment) @comment.doc
-  (#match? @comment.doc "^///"))
+  (#match? @comment.doc "^///([^/]|$)"))
 ((line_comment) @comment.doc
   (#match? @comment.doc "^//!"))
 (block_comment) @comment
@@ -66,10 +66,14 @@
   "${" @punctuation.special
   "}" @punctuation.special)
 
+(asm_placeholder
+  "${" @punctuation.special
+  "}" @punctuation.special)
+
 ; Types
 (type_identifier) @type
 ((type_identifier) @type.builtin
-  (#match? @type.builtin "^(I8|I16|I32|I64|ISize|U8|U16|U32|U64|USize|F32|F64|Bool|Char|String|Unit|CVoid|CChar|CShort|CUShort|CInt|CUInt|CLong|CULong|CLongLong|CULongLong|CSize|CSSize|Ptr|CFunc|Array|List|Slice|Seq|Map|Set|Option|Result|StringBuilder|Task|Channel|Sender|Receiver|Mutex|Any|TypeInfo)$"))
+  (#match? @type.builtin "^(I8|I16|I32|I64|I128|ISize|U8|U16|U32|U64|U128|USize|F16|F32|F64|Bool|Char|String|Unit|Self|BuildTarget|CVoid|CChar|CShort|CUShort|CInt|CUInt|CLong|CULong|CLongLong|CULongLong|CSize|CSSize|Ptr|CFunc|Array|List|Slice|Seq|Map|Set|Option|Result|StringBuilder|Task|Channel|Sender|Receiver|Mutex|Any|TypeInfo)$"))
 
 ; Declarations
 (function_declaration

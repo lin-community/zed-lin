@@ -5,9 +5,9 @@ Official community [Zed](https://zed.dev) editor extension for the [Lin programm
 ## Features
 
 - Tree-sitter syntax highlighting powered by [`lin-community/tree-sitter-lin`](https://github.com/lin-community/tree-sitter-lin)
-- Bracket matching, auto-indentation, comment toggling (`//`, `///`, `/* */`), document outline, and syntax-highlighted completion/symbol labels
+- Bracket matching, auto-indentation, comment toggling (`//`, `///`, `/* */`), document outline, textobjects, runnables (`Main`, `@Test`, `@Bench`), and syntax-highlighted completion/symbol labels
 - Hard-tab formatting defaults (`tab_size = 4`, `hard_tabs = true`) matching `lin fmt`
-- Language Server Protocol integration via `lin lsp` with `lin.toml` workspace detection and configurable binary path, arguments, environment, `initialization_options`, and workspace `settings`
+- Language Server Protocol integration via `lin lsp` with `lin.toml` workspace detection, automatic `$LIN_HOME` / `.lin/bin/lin` discovery, and configurable binary path, arguments, environment, `initialization_options`, and workspace `settings`
 
 ## Module Layout
 
@@ -86,7 +86,7 @@ To make the extension available in Zed's official extension registry:
    ```toml
    [lin]
    submodule = "extensions/lin"
-   version = "0.0.0"
+   version = "0.1.0"
    ```
 
 5. Open a Pull Request against `zed-industries/extensions` following their contribution checklist.

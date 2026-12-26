@@ -122,6 +122,102 @@ pub fn extract_settings_bin(settings: Option<&zed::serde_json::Value>) -> Option
     }
 }
 
+/// Looks up a non-empty environment variable value from a `(key, value)` slice.
+pub fn env_value<'a>(env: &'a [(String, String)], key: &str) -> Option<&'a str> {
+    env.iter()
+        .find(|(k, _)| k == key)
+        .map(|(_, v)| v.trim())
+        .filter(|v| !v.is_empty())
+}
+
+fn join_path(base: &str, suffix: &str) -> String {
+    let trimmed = base.trim_end_matches('/');
+    if trimmed.is_empty() {
+        format!("/{suffix}")
+    } else {
+        format!("{trimmed}/{suffix}")
+    }
+}
+
+/// Builds deduplicated, Wasm-safe candidate paths for locating `lin` via `Worktree::which`.
+///
+/// Checks workspace-local `.lin/bin/lin` and `lin/.lin/bin/lin`, `$LIN_HOME/bin/lin`,
+/// `$LIN_HOME/.lin/bin/lin`, and `$HOME/.lin/bin/lin` (derived strictly from `worktree` env).
+pub fn lin_binary_candidates(worktree_root: &str, env: &[(String, String)]) -> Vec<String> {
+    let mut candidates = Vec::new();
+    let mut push_unique = |path: String| {
+        if !path.is_empty() && !candidates.contains(&path) {
+            candidates.push(path);
+        }
+    };
+
+    let root = worktree_root.trim();
+    if !root.is_empty() {
+        push_unique(join_path(root, ".lin/bin/lin"));
+        push_unique(join_path(root, "lin/.lin/bin/lin"));
+    }
+
+    if let Some(lin_home) = env_value(env, "LIN_HOME") {
+        push_unique(join_path(lin_home, "bin/lin"));
+        push_unique(join_path(lin_home, ".lin/bin/lin"));
+    }
+
+    if let Some(home) = env_value(env, "HOME").or_else(|| env_value(env, "USERPROFILE")) {
+        push_unique(join_path(home, ".lin/bin/lin"));
+    }
+
+    candidates
+}
+
+/// Infers `LIN_HOME` from a `<base>/.lin/bin/lin` binary path when `LIN_HOME` is unset.
+pub fn infer_lin_home_from_binary(binary_path: &str) -> Option<String> {
+    let normalized = binary_path.trim().replace('\\', "/");
+    let base = normalized.strip_suffix("/.lin/bin/lin")?;
+    if base.is_empty() {
+        None
+    } else {
+        Some(base.to_string())
+    }
+}
+
+/// Preserves an existing `LIN_HOME` in `env`, or propagates one inferred from `resolved_bin`.
+pub fn ensure_lin_home_env(
+    mut env: Vec<(String, String)>,
+    resolved_bin: Option<&str>,
+) -> Vec<(String, String)> {
+    if env_value(&env, "LIN_HOME").is_some() {
+        return env;
+    }
+    if let Some(inferred) = resolved_bin.and_then(infer_lin_home_from_binary) {
+        env.retain(|(k, _)| k != "LIN_HOME");
+        env.push(("LIN_HOME".to_string(), inferred));
+    }
+    env
+}
+
+/// Formats a concise `lin.toml` context string for diagnostics when `lin` is not found.
+pub fn format_manifest_hint(manifest: Option<&WorkspaceManifest>) -> String {
+    match manifest {
+        Some(m) => {
+            let mut details = Vec::new();
+            if let Some(ref name) = m.package_name {
+                details.push(format!("package `{name}`"));
+            } else if m.is_workspace {
+                details.push("workspace".to_string());
+            }
+            if let Some(ref ver) = m.lin_version {
+                details.push(format!("requires lin {ver}"));
+            }
+            if details.is_empty() {
+                " (detected `lin.toml`)".to_string()
+            } else {
+                format!(" (detected `lin.toml`: {})", details.join(", "))
+            }
+        }
+        None => String::new(),
+    }
+}
+
 /// Resolves `LspSettings` and `lin.toml` manifest metadata for the worktree.
 pub fn resolve_lsp_config(
     language_server_id: &LanguageServerId,
@@ -224,5 +320,90 @@ members = ["a", "b"]
             extract_settings_args(Some(&val)),
             Some(vec!["lsp".to_string(), "--stdio".to_string()])
         );
+    }
+
+    #[test]
+    fn builds_deduplicated_lin_binary_candidates() {
+        let env = vec![
+            ("LIN_HOME".to_string(), "/opt/lin/".to_string()),
+            ("HOME".to_string(), "/Users/dev".to_string()),
+        ];
+        let cands = lin_binary_candidates("/Users/dev/proj/", &env);
+        assert_eq!(
+            cands,
+            vec![
+                "/Users/dev/proj/.lin/bin/lin".to_string(),
+                "/Users/dev/proj/lin/.lin/bin/lin".to_string(),
+                "/opt/lin/bin/lin".to_string(),
+                "/opt/lin/.lin/bin/lin".to_string(),
+                "/Users/dev/.lin/bin/lin".to_string(),
+            ]
+        );
+    }
+
+    #[test]
+    fn deduplicates_when_lin_home_matches_home_or_root() {
+        let env = vec![
+            ("LIN_HOME".to_string(), "/Users/dev".to_string()),
+            ("HOME".to_string(), "/Users/dev".to_string()),
+        ];
+        let cands = lin_binary_candidates("/Users/dev", &env);
+        assert_eq!(
+            cands,
+            vec![
+                "/Users/dev/.lin/bin/lin".to_string(),
+                "/Users/dev/lin/.lin/bin/lin".to_string(),
+                "/Users/dev/bin/lin".to_string(),
+            ]
+        );
+    }
+
+    #[test]
+    fn handles_missing_root_and_env() {
+        assert!(lin_binary_candidates("", &[]).is_empty());
+        let env = vec![("USERPROFILE".to_string(), "C:/Users/dev".to_string())];
+        assert_eq!(
+            lin_binary_candidates("", &env),
+            vec!["C:/Users/dev/.lin/bin/lin".to_string()]
+        );
+    }
+
+    #[test]
+    fn preserves_or_infers_lin_home_env() {
+        let existing = vec![("LIN_HOME".to_string(), "/custom/lin".to_string())];
+        let preserved = ensure_lin_home_env(existing, Some("/other/.lin/bin/lin"));
+        assert_eq!(env_value(&preserved, "LIN_HOME"), Some("/custom/lin"));
+
+        let empty: Vec<(String, String)> = vec![("PATH".to_string(), "/usr/bin".to_string())];
+        let inferred = ensure_lin_home_env(empty, Some("/repo/lin/.lin/bin/lin"));
+        assert_eq!(env_value(&inferred, "LIN_HOME"), Some("/repo/lin"));
+
+        let plain = ensure_lin_home_env(vec![], Some("/usr/local/bin/lin"));
+        assert_eq!(env_value(&plain, "LIN_HOME"), None);
+    }
+
+    #[test]
+    fn formats_manifest_hint_with_version() {
+        let pkg = WorkspaceManifest {
+            package_name: Some("demo".to_string()),
+            lin_version: Some(">=0.18.0".to_string()),
+            is_workspace: false,
+        };
+        assert_eq!(
+            format_manifest_hint(Some(&pkg)),
+            " (detected `lin.toml`: package `demo`, requires lin >=0.18.0)"
+        );
+
+        let ws = WorkspaceManifest {
+            package_name: None,
+            lin_version: None,
+            is_workspace: true,
+        };
+        assert_eq!(
+            format_manifest_hint(Some(&ws)),
+            " (detected `lin.toml`: workspace)"
+        );
+
+        assert_eq!(format_manifest_hint(None), "");
     }
 }
