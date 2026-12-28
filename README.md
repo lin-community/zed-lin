@@ -4,17 +4,19 @@ Official community [Zed](https://zed.dev) editor extension for the [Lin programm
 
 ## Features
 
-- Tree-sitter syntax highlighting powered by [`lin-community/tree-sitter-lin`](https://github.com/lin-community/tree-sitter-lin)
-- Bracket matching, auto-indentation, comment toggling (`//`, `///`, `/* */`), document outline, textobjects, runnables (`Main`, `@Test`, `@Bench`), and syntax-highlighted completion/symbol labels
+- Tree-sitter syntax highlighting for both **Lin** (`.lin`) and **Lin Spec** (`.lins` sidecar contract files) powered by [`lin-community/tree-sitter-lin`](https://github.com/lin-community/tree-sitter-lin)
+- Bracket matching, auto-indentation, comment toggling (`//`, `///`, `/* */`), document outline, textobjects (`.lin`), runnables (`Main`, `@Test`, `@Bench`), and syntax-highlighted completion/symbol labels
 - Hard-tab formatting defaults (`tab_size = 4`, `hard_tabs = true`) matching `lin fmt`
-- Language Server Protocol integration via `lin lsp` with `lin.toml` workspace detection, automatic `$LIN_HOME` / `.lin/bin/lin` discovery, and configurable binary path, arguments, environment, `initialization_options`, and workspace `settings`
+- Language Server Protocol integration via `lin lsp` for both `Lin` (`.lin`) and `Lin Spec` (`.lins`) with `lin.toml` workspace detection, automatic `$LIN_HOME` / `.lin/bin/lin` discovery, and configurable binary path, arguments, environment, `initialization_options`, and workspace `settings`
 
 ## Module Layout
 
 - `src/config.rs` — `lin.toml` manifest parsing and Zed `LspSettings` resolution
 - `src/lsp.rs` — `lin lsp` command resolution, initialization options, and workspace configuration
-- `src/highlights.rs` — syntax-highlighted completion and symbol labels matching `languages/lin/highlights.scm`
+- `src/highlights.rs` — syntax-highlighted completion and symbol labels matching `languages/lin/highlights.scm` and `languages/lins/highlights.scm`
 - `src/lib.rs` — `zed::Extension` wiring and registration
+- `languages/lin/` — Zed language configuration and Tree-sitter queries for `.lin`
+- `languages/lins/` — Zed language configuration and Tree-sitter queries for `.lins` (Lin Spec)
 
 ## Prerequisites
 
@@ -67,7 +69,7 @@ cargo build --target wasm32-wasip1 --release
    zed: install dev extension
    ```
 
-4. Select the cloned `zed-lin` directory. Open any `.lin` file to activate syntax highlighting and `lin lsp`.
+4. Select the cloned `zed-lin` directory. Open any `.lin` or `.lins` file to activate syntax highlighting and `lin lsp`.
 
 ## Publishing to `zed-industries/extensions`
 
@@ -86,7 +88,7 @@ To make the extension available in Zed's official extension registry:
    ```toml
    [lin]
    submodule = "extensions/lin"
-   version = "0.1.0"
+   version = "0.2.0"
    ```
 
 5. Open a Pull Request against `zed-industries/extensions` following their contribution checklist.

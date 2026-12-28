@@ -44,12 +44,23 @@ jobs:
           python3 - <<'PY'
           import sys, tomllib
 
-          toml_files = ["Cargo.toml", "extension.toml", "languages/lin/config.toml"]
+          toml_files = [
+              "Cargo.toml",
+              "extension.toml",
+              "languages/lin/config.toml",
+              "languages/lins/config.toml",
+          ]
           scm_files = [
               "languages/lin/brackets.scm",
               "languages/lin/highlights.scm",
               "languages/lin/indents.scm",
               "languages/lin/outline.scm",
+              "languages/lin/runnables.scm",
+              "languages/lin/textobjects.scm",
+              "languages/lins/brackets.scm",
+              "languages/lins/highlights.scm",
+              "languages/lins/indents.scm",
+              "languages/lins/outline.scm",
           ]
 
           for path in toml_files + scm_files:
@@ -60,10 +71,29 @@ jobs:
                   sys.exit(f"CRLF found in {path}")
               raw.decode("utf-8")
 
+          parsed = {}
           for path in toml_files:
               with open(path, "rb") as f:
-                  tomllib.load(f)
+                  parsed[path] = tomllib.load(f)
               print(f"[toml OK] {path}")
+
+          cargo_ver = parsed["Cargo.toml"]["package"]["version"]
+          ext = parsed["extension.toml"]
+          if ext["version"] != cargo_ver:
+              sys.exit(f"Version mismatch: Cargo.toml={cargo_ver} vs extension.toml={ext['version']}")
+
+          grammars = ext.get("grammars", {})
+          for lang_cfg_path in ("languages/lin/config.toml", "languages/lins/config.toml"):
+              grammar_name = parsed[lang_cfg_path]["grammar"]
+              if grammar_name not in grammars:
+                  sys.exit(f"{lang_cfg_path}: grammar '{grammar_name}' not declared in extension.toml")
+          if grammars["lins"].get("path") != "grammars/lins":
+              sys.exit("extension.toml: [grammars.lins] must set path = 'grammars/lins'")
+
+          lsp_langs = ext.get("language_servers", {}).get("lin-lsp", {}).get("languages", [])
+          for req_lang in ("Lin", "Lin Spec"):
+              if req_lang not in lsp_langs:
+                  sys.exit(f"extension.toml: [language_servers.lin-lsp].languages missing '{req_lang}'")
 
           for path in scm_files:
               text = open(path, "r", encoding="utf-8").read()

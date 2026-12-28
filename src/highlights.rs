@@ -21,7 +21,8 @@ fn completion_highlight_name(kind: Option<CompletionKind>) -> Option<&'static st
     }
 }
 
-/// Formats syntax-highlighted completion labels matching `languages/lin/highlights.scm`.
+/// Formats syntax-highlighted completion labels matching `languages/lin/highlights.scm`
+/// and `languages/lins/highlights.scm`.
 pub fn label_for_completion(completion: Completion) -> Option<CodeLabel> {
     let highlight = completion_highlight_name(completion.kind).map(ToString::to_string);
     let label_len = completion.label.len();
@@ -65,7 +66,7 @@ fn symbol_keyword_and_highlight(kind: SymbolKind) -> Option<(&'static str, &'sta
     }
 }
 
-/// Formats syntax-highlighted workspace and outline symbol labels for Lin.
+/// Formats syntax-highlighted workspace and outline symbol labels for Lin and Lin Spec.
 pub fn label_for_symbol(symbol: Symbol) -> Option<CodeLabel> {
     let (prefix, name_highlight) = symbol_keyword_and_highlight(symbol.kind)?;
     let mut spans = Vec::new();
@@ -129,5 +130,30 @@ mod tests {
         assert_eq!(label.code, "struct KeyDecoder");
         assert_eq!(label.filter_range.start, "struct ".len() as u32);
         assert_eq!(label.filter_range.end, "struct KeyDecoder".len() as u32);
+    }
+
+    #[test]
+    fn builds_keyword_completion_and_module_symbol_labels() {
+        let comp = Completion {
+            label: "ensures".to_string(),
+            label_details: None,
+            detail: None,
+            kind: Some(CompletionKind::Keyword),
+            insert_text_format: None,
+        };
+        let label = label_for_completion(comp).expect("expected keyword label");
+        assert_eq!(label.code, "ensures");
+        assert_eq!(label.filter_range.start, 0);
+        assert_eq!(label.filter_range.end, "ensures".len() as u32);
+        assert_eq!(label.spans.len(), 1);
+
+        let sym = Symbol {
+            kind: SymbolKind::Module,
+            name: "std.math".to_string(),
+        };
+        let sym_label = label_for_symbol(sym).expect("expected module symbol label");
+        assert_eq!(sym_label.code, "import std.math");
+        assert_eq!(sym_label.filter_range.start, "import ".len() as u32);
+        assert_eq!(sym_label.filter_range.end, "import std.math".len() as u32);
     }
 }

@@ -1,9 +1,9 @@
 [package]
 name = "zed_lin"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
 license = "Apache-2.0"
-description = "Lin programming language extension for Zed"
+description = "Lin programming language and Lin Spec (.lins) extension for Zed"
 repository = "https://github.com/lin-community/zed-lin"
 
 [lib]

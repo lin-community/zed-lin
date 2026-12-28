@@ -26,6 +26,9 @@
   "recover"
   "try"
   "spawn"
+] @keyword.control
+
+[
   "fun"
   "struct"
   "enum"
@@ -40,22 +43,25 @@
   "fixed"
   "box"
   "asm"
+] @keyword
+
+[
   "pub"
   "internal"
   "let"
   "var"
   "const"
-] @keyword
+] @keyword.modifier
 
-(self) @variable.special
-(self_parameter) @variable.special
+(self) @variable.builtin
+(self_parameter) @variable.builtin
 
 ; Literals
-(boolean_literal) @boolean
+(boolean_literal) @constant.builtin
 (integer_literal) @number
-(float_literal) @number
-(char_literal) @string
-(byte_literal) @string
+(float_literal) @number.float
+(char_literal) @character
+(byte_literal) @character
 (string_literal) @string
 (raw_string_literal) @string
 (multiline_string_literal) @string
@@ -79,25 +85,17 @@
 (function_declaration
   name: (identifier) @function)
 
-(def_body
-  (function_declaration
-    name: (identifier) @function.method))
-
-(trait_body
-  (function_declaration
-    name: (identifier) @function.method))
-
 (struct_declaration
-  name: (type_identifier) @type)
+  name: (type_identifier) @type.definition)
 
 (enum_declaration
-  name: (type_identifier) @type)
+  name: (type_identifier) @type.definition)
 
 (trait_declaration
-  name: (type_identifier) @type)
+  name: (type_identifier) @type.definition)
 
 (type_alias_declaration
-  name: (type_identifier) @type)
+  name: (type_identifier) @type.definition)
 
 (const_declaration
   name: (identifier) @constant)
@@ -114,30 +112,23 @@
 (lambda_parameter
   name: (identifier) @variable.parameter)
 
-; Labels
-(labeled_for_statement
-  label: (identifier) @label)
-
-(break_statement
-  label: (identifier) @label)
-
-(continue_statement
-  label: (identifier) @label)
+(arrow_lambda_expression
+  parameter: (identifier) @variable.parameter)
 
 ; Calls & field access
 (call_expression
-  function: (identifier) @function)
+  function: (identifier) @function.call)
 
 (call_expression
   function: (field_expression
-    field: (identifier) @function.method))
+    field: (identifier) @function.method.call))
 
 (trailing_call_expression
-  function: (identifier) @function)
+  function: (identifier) @function.call)
 
 (trailing_call_expression
   function: (field_expression
-    field: (identifier) @function.method))
+    field: (identifier) @function.method.call))
 
 (field_expression
   field: (identifier) @property)
@@ -145,18 +136,12 @@
 (enum_shorthand
   variant: (identifier) @constant)
 
-(variant_pattern
-  variant: (identifier) @constant)
-
 (field_initializer
   name: (identifier) @property)
 
-(named_argument
-  name: (identifier) @variable.parameter)
-
 ; Imports
-(import_path (identifier) @namespace)
-(import_declaration alias: (identifier) @namespace)
+(import_path (identifier) @module)
+(import_declaration alias: (identifier) @module)
 
 ; Operators & punctuation
 [
@@ -180,8 +165,6 @@
   "^="
   "<<="
   ">>="
-  "<<"
-  ">>"
   "..="
   ".."
   "?."
@@ -209,7 +192,6 @@
   "]"
   "{"
   "}"
-  ".{"
 ] @punctuation.bracket
 
 [
